@@ -27,8 +27,8 @@ pub fn build(b: *std.Build) void {
     exe_mod.addImport("vaxis", vaxis.module("vaxis"));
     exe_mod.addImport("ztracy", ztracy.module("root"));
     if (enable_ztracy) exe_mod.linkLibrary(ztracy.artifact("tracy"));
-    exe_mod.addLibraryPath(b.path(".devbox/nix/profile/default/lib"));
-    exe_mod.addSystemIncludePath(b.path(".devbox/nix/profile/default/include"));
+    // No link-time system libraries: zigradio dlopen()s librtlsdr and
+    // libpulse-simple at runtime, so they only need to be on the loader path.
     const exe = b.addExecutable(.{
         .name = "tinyradio",
 

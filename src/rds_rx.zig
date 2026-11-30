@@ -629,7 +629,12 @@ pub const RdsSink = struct {
 test "RDS sink decodes the reference recording, in chunks" {
     const io = std.testing.io;
     const alloc = std.testing.allocator;
-    var file = try std.Io.Dir.cwd().openFile(io, "test/rds/fm_rds_250k_1Msamples.iq", .{ .mode = .read_only });
+    // The recording isn't committed (it's 8 MB), so skip when it's absent,
+    // e.g. in a clean checkout or a Nix build.
+    var file = std.Io.Dir.cwd().openFile(io, "test/rds/fm_rds_250k_1Msamples.iq", .{ .mode = .read_only }) catch |err| switch (err) {
+        error.FileNotFound => return error.SkipZigTest,
+        else => return err,
+    };
     defer file.close(io);
     const n = (try file.stat(io)).size / @sizeOf(Complex);
     const iq = try alloc.alloc(Complex, n);
