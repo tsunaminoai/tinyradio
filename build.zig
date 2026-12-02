@@ -65,4 +65,25 @@ pub fn build(b: *std.Build) void {
     const run_bench = b.addRunArtifact(bench);
     const bench_step = b.step("bench", "Benchmark the tuner and FM stereo chain");
     bench_step.dependOn(&run_bench.step);
+
+    // Soak: runs the FM stereo chain for many simulated minutes and prints RSS.
+    const soak_mod = b.createModule(.{
+        .root_source_file = b.path("src/soak.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    soak_mod.addImport("radio", radio.module("radio"));
+    soak_mod.addImport("ztracy", ztracy.module("root"));
+    if (enable_ztracy) soak_mod.linkLibrary(ztracy.artifact("tracy"));
+    const soak = b.addExecutable(.{
+        .name = "tinyradio-soak",
+        .root_module = soak_mod,
+    });
+    const run_soak = b.addRunArtifact(soak);
+    const soak_minutes = b.option(u32, "soak_minutes", "Simulated minutes for zig build soak") orelse 60;
+    const soak_alloc = b.option(enum { debug, c }, "soak_alloc", "Allocator for zig build soak") orelse .c;
+    run_soak.addArgs(&.{ b.fmt("{d}", .{soak_minutes}), @tagName(soak_alloc) });
+    const soak_step = b.step("soak", "Run the FM stereo chain for simulated minutes and print RSS");
+    soak_step.dependOn(&run_soak.step);
 }

@@ -10,21 +10,21 @@ TinyRadio turns your RTL-SDR dongle into an AM/FM radio with a text-based interf
 
 ## Requirements
 
-These are included in the devbox shell
-
-- [Zig](https://ziglang.org/download/) 0.17.1 (pinned in `devbox.json`)
+- [Zig](https://ziglang.org/download/) 0.17.1
 - RTL-SDR dongle and drivers (`librtlsdr`)
 - PulseAudio or PipeWire with its PulseAudio interface (Linux). The app must run in a session where `XDG_RUNTIME_DIR` is set, so it can reach your audio server.
 
+The Nix flake provides all of these except the dongle and the audio server.
+
 ### Running TinyRadio
 
-## With Devbox
-
-Install [Devbox](https://www.jetify.com/devbox) and run:
+## With Nix
 
 ```bash
-devbox run run
+nix run github:tsunaminoai/tinyradio
 ```
+
+For development, enter the dev shell with `nix develop`, or let direnv load it from `.envrc`. The shell has Zig 0.17, zls, watchexec, perf, the rtl-sdr tools, and the Tracy GUI, and it sets `LD_LIBRARY_PATH` so the app can load `librtlsdr` and `libpulse`.
 
 ## With Zig
 
@@ -32,13 +32,21 @@ devbox run run
 zig build -Doptimize=ReleaseFast run
 ```
 
+Outside the dev shell, `librtlsdr` and `libpulse-simple` must be on the library path. The app loads them at runtime.
+
 ### Running tests
 
 ```bash
-devbox run test
+zig build test
 ```
 
-The tests don't need the dongle. The hardware-dependent radio test is commented out in `src/radio.zig`.
+The tests don't need the dongle. The hardware-dependent radio test is commented out in `src/radio.zig`. `nix flake check` runs the tests in a sandboxed build, and checks that the vendored Tracy client matches the Tracy GUI in nixpkgs.
+
+To rerun the tests on every save:
+
+```bash
+watchexec -c --exts zig -- zig build test
+```
 
 ### Benchmark
 
@@ -48,15 +56,32 @@ zig build bench -Doptimize=ReleaseFast
 
 This runs the tuner and the FM stereo demodulator on a synthetic 5-second signal at 1.2 MS/s, with no dongle needed. It times the zigradio tuner and our tuner in `src/tuner.zig`, and prints the median over five runs for each.
 
-### Tracy zones
-
-The code has [Tracy](https://github.com/wolfpld/tracy) zones through [ztracy](https://github.com/zig-gamedev/ztracy). They compile to no-ops unless you enable them:
+### Memory soak
 
 ```bash
-zig build bench -Doptimize=ReleaseFast -Denable_ztracy=true
+zig build soak -Doptimize=ReleaseFast -Dsoak_minutes=120 -Dsoak_alloc=c
 ```
 
-Then open the Tracy GUI and connect to the running process. ztracy is vendored under `vendor/ztracy`, with one build-script line changed to work on Zig 0.17. Upstream ztracy still calls `std.meta.fields`, which 0.17 removed.
+This runs the app's FM stereo and RDS chain on a synthetic signal, many times faster than real time, and prints the resident memory once per simulated minute. Use it to check for slow memory growth without leaving the radio on for hours. `-Dsoak_alloc=debug` runs it on `std.heap.DebugAllocator` instead of libc malloc.
+
+### Tracing with Tracy
+
+The code has [Tracy](https://github.com/wolfpld/tracy) zones through [ztracy](https://github.com/zig-gamedev/ztracy). They compile to no-ops unless you build with `-Denable_ztracy=true`. In a Tracy build, the app also marks one frame per UI refresh and reports every allocation to Tracy's memory view.
+
+Start the GUI, then the app, and connect from the GUI:
+
+```bash
+nix run .#tracy &
+zig build run -Doptimize=ReleaseFast -Denable_ztracy=true
+```
+
+For the benchmark, set `TRACY_NO_EXIT=1` so it waits for the GUI to collect the data before exiting:
+
+```bash
+TRACY_NO_EXIT=1 zig build bench -Doptimize=ReleaseFast -Denable_ztracy=true
+```
+
+The Tracy GUI only connects to a client of the same release. The client is vendored under `vendor/ztracy/libs/tracy` from the same source nixpkgs builds its GUI from (currently 0.13.1). The ztracy wrapper in `vendor/ztracy` is patched for that release's C API and for Zig 0.17. If a nixpkgs update moves Tracy to a new release, `nix flake check` fails and says how to update the vendored client.
 
 ### Profiling
 

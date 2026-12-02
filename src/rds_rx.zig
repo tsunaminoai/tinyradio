@@ -9,6 +9,7 @@ const std = @import("std");
 const math = std.math;
 const radio = @import("radio");
 const dfir = @import("decimating_fir.zig");
+const ztracy = @import("ztracy");
 
 const Complex = std.math.Complex(f32);
 const Fir = dfir.DecimatingFIR;
@@ -547,6 +548,8 @@ pub const RdsSink = struct {
     }
 
     pub fn process(self: *RdsSink, x: []const Complex) !radio.ProcessResult {
+        const zone = ztracy.ZoneN(@src(), "rds");
+        defer zone.End();
         if (self.reset_pending.swap(false, .acquire)) self.resetState();
         const n = x.len;
         const a = self.alloc;
