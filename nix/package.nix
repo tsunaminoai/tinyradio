@@ -6,19 +6,11 @@
   rtl-sdr,
   libpulseaudio,
 }:
-let
-  zig = zig_0_17;
 
-  # zigradio dlopen()s these at runtime, so they never appear as DT_NEEDED
-  # entries. They are added to the binary's RUNPATH in postFixup instead.
-  runtimeLibs = [
-    rtl-sdr
-    libpulseaudio
-  ];
-in
 stdenv.mkDerivation (finalAttrs: {
   pname = "tinyradio";
-  version = "0.1.1";
+  version = "0.2.0";
+
   __structuredAttrs = true;
   strictDeps = true;
 
@@ -26,30 +18,37 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "tsunaminoai";
     repo = "tinyradio";
     tag = "v${finalAttrs.version}";
-    # Fill in once the v0.1.1 tag exists upstream.
-    hash = lib.fakeHash;
+    hash = "sha256-0eNdqKr1mHV/BKmWPvE2FEFP10OmKMAsCQKYM6sosk0=";
   };
 
-  zigDeps = zig.fetchDeps {
+  zigDeps = zig_0_17.fetchDeps {
     inherit (finalAttrs) src pname version;
     fetchAll = true;
     hash = "sha256-BkiCj0Pog8XEhLShlzaBtIbD+2LHRHcimu1cj00amyg=";
   };
 
+  nativeBuildInputs = [ zig_0_17.hook ];
+
+  # The Zig package manager reads its dependencies from the global cache.
+  # Point it at the pre-fetched dependencies so the build needs no network.
   postConfigure = ''
     ln -s ${finalAttrs.zigDeps} "$ZIG_GLOBAL_CACHE_DIR/p"
   '';
 
-  nativeBuildInputs = [ zig ];
+  # zigradio dlopen()s these at runtime, so they never appear as DT_NEEDED
+  # entries. They are added to RUNPATH in postFixup, which runs after the
+  # shrink-rpath step that would otherwise drop them.
+  postFixup = ''
+    patchelf --add-rpath "${
+      lib.makeLibraryPath [
+        rtl-sdr
+        libpulseaudio
+      ]
+    }" "$out/bin/tinyradio"
+  '';
 
   # Unit tests need neither the dongle nor an audio server.
   doCheck = true;
-
-  # Runs after patchShrinkRpath, which would otherwise drop these entries
-  # because nothing in the binary's DT_NEEDED list comes from them.
-  postFixup = ''
-    patchelf --add-rpath "${lib.makeLibraryPath runtimeLibs}" "$out/bin/tinyradio"
-  '';
 
   meta = {
     description = "Terminal AM/FM radio receiver for RTL-SDR dongles";
@@ -60,10 +59,10 @@ stdenv.mkDerivation (finalAttrs: {
       plays audio through PulseAudio or PipeWire's PulseAudio interface.
     '';
     homepage = "https://github.com/tsunaminoai/tinyradio";
+    changelog = "https://github.com/tsunaminoai/tinyradio/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.mit;
     maintainers = [ ];
     mainProgram = "tinyradio";
-    # PulseAudio output and librtlsdr; zigradio has no other audio sinks wired in.
     platforms = lib.platforms.linux;
   };
 })
