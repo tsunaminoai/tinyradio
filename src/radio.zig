@@ -324,7 +324,7 @@ pub const Band =
         pub fn getStepSize(self: Band) f32 {
             return switch (self) {
                 .AM => 10.0, // 10 kHz steps
-                .FM, .FM_Stereo => 0.1, // 0.1 MHz steps
+                .FM, .FM_Stereo => 0.02, // 0.02 MHz steps
             };
         }
 
