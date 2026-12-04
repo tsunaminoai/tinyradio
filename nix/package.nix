@@ -9,7 +9,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "tinyradio";
-  version = "0.2.0";
+  version = "0.3.0";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -18,7 +18,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "tsunaminoai";
     repo = "tinyradio";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-0eNdqKr1mHV/BKmWPvE2FEFP10OmKMAsCQKYM6sosk0=";
+    hash = "sha256-VFUjyb+vE+AJHcrZfeQMM01nwDb/BcKHJz7WLgCDKMo=";
   };
 
   zigDeps = zig_0_17.fetchDeps {
