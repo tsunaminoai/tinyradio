@@ -9,6 +9,7 @@ const std = @import("std");
 const math = std.math;
 const radio = @import("radio");
 const dfir = @import("decimating_fir.zig");
+const ztracy = @import("ztracy");
 
 const Complex = std.math.Complex(f32);
 const Fir = dfir.DecimatingFIR;
@@ -547,6 +548,8 @@ pub const RdsSink = struct {
     }
 
     pub fn process(self: *RdsSink, x: []const Complex) !radio.ProcessResult {
+        const zone = ztracy.ZoneN(@src(), "rds");
+        defer zone.End();
         if (self.reset_pending.swap(false, .acquire)) self.resetState();
         const n = x.len;
         const a = self.alloc;
@@ -629,7 +632,12 @@ pub const RdsSink = struct {
 test "RDS sink decodes the reference recording, in chunks" {
     const io = std.testing.io;
     const alloc = std.testing.allocator;
-    var file = try std.Io.Dir.cwd().openFile(io, "test/rds/fm_rds_250k_1Msamples.iq", .{ .mode = .read_only });
+    // The recording isn't committed (it's 8 MB), so skip when it's absent,
+    // e.g. in a clean checkout or a Nix build.
+    var file = std.Io.Dir.cwd().openFile(io, "test/rds/fm_rds_250k_1Msamples.iq", .{ .mode = .read_only }) catch |err| switch (err) {
+        error.FileNotFound => return error.SkipZigTest,
+        else => return err,
+    };
     defer file.close(io);
     const n = (try file.stat(io)).size / @sizeOf(Complex);
     const iq = try alloc.alloc(Complex, n);

@@ -10,6 +10,7 @@
 //! compile time.
 
 const std = @import("std");
+const ztracy = @import("ztracy");
 const radio = @import("radio");
 
 const Complex = std.math.Complex(f32);
@@ -95,6 +96,8 @@ pub const Spectrum = struct {
     }
 
     pub fn process(self: *Spectrum, x: []const Complex) !radio.ProcessResult {
+        const zone = ztracy.ZoneN(@src(), "spectrum");
+        defer zone.End();
         for (x) |s| {
             const w = hann[self.fill];
             self.buf[self.fill] = .{ .re = s.re * w, .im = s.im * w };

@@ -8,7 +8,7 @@ __pycache__
 media/
 *.ndz
 *.svg
-log.txt
 *.log
 *.o
-.devbox
+log.txt
+perf-process.txt

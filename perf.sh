@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 # Profile an optimized build so the numbers reflect real behavior.
-devbox run -- zig build -Doptimize=ReleaseFast
+nix develop --command zig build -Doptimize=ReleaseFast
 
 # perf needs root for call graphs. Records a root-owned perf.data, so chown it
 # back afterwards so the report can be read without sudo.
@@ -33,7 +33,7 @@ echo "Running perf: press 'q' to stop the program; perf will then finish."
 # your user's socket, so perf launches the app through runuser.
 status=0
 sudo env "XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is not set}" \
-    nix run nixpkgs#perf -- record -g -e cycles,task-clock -o perf.data \
+    nix run --inputs-from . nixpkgs#perf -- record -g -e cycles,task-clock -o perf.data \
     -- runuser -u "$(id -un)" -- ./zig-out/bin/tinyradio || status=$?
 sudo chown "$(id -u):$(id -g)" perf.data
 
@@ -44,4 +44,4 @@ if [ "$status" -ne 0 ]; then
     exit "$status"
 fi
 
-nix run nixpkgs#perf -- report -i perf.data
+nix run --inputs-from . nixpkgs#perf -- report -i perf.data

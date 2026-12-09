@@ -4,6 +4,7 @@ const tst = std.testing;
 
 const vaxis = @import("vaxis");
 const vxfw = vaxis.vxfw;
+const ztracy = @import("ztracy");
 
 const fft_len = @import("spectrum.zig").fft_len;
 const radio = @import("radio.zig");
@@ -31,7 +32,10 @@ pub fn main(init: std.process.Init) !void {
     var gpa = std.heap.DebugAllocator(.{}){};
     defer _ = gpa.deinit();
 
-    const allocator = gpa.allocator();
+    // With -Denable_ztracy=true, every allocation shows up in Tracy's memory
+    // view. Otherwise this passes straight through.
+    var tracy_alloc = ztracy.TracyAllocator.init(gpa.allocator());
+    const allocator = tracy_alloc.allocator();
 
     var tty_buf: [4096]u8 = undefined;
     var app = try vxfw.App.init(init.io, allocator, init.environ_map, &tty_buf);
@@ -149,7 +153,7 @@ const RadioTuner = struct {
             .receiver = r,
             .current_band = .FM_Stereo,
             .frequency = RadioBand.FM_Stereo.getDefaultFreq(),
-            .volume = 50,
+            .volume = 30,
             .is_muted = false,
             .freq_up_button = .{
                 .label = "FREQ +",
@@ -335,6 +339,8 @@ const RadioTuner = struct {
                 try ctx.tick(refresh_ms, self.widget());
             },
             .tick => {
+                // One Tracy frame per UI refresh.
+                ztracy.FrameMark();
                 // Redraw the meters and spectrum, then schedule the next frame.
                 try ctx.tick(refresh_ms, self.widget());
                 self.tickSeek();

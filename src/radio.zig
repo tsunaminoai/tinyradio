@@ -263,7 +263,9 @@ pub const GainBlock = struct {
 
     pub fn process(self: *Self, input: []const f32, output: []f32) !radio.ProcessResult {
         const target: f32 = @bitCast(self.target.load(.monotonic));
-        for (input, output) |x, *y| {
+        // zigradio hands us an output buffer at least as long as the input,
+        // usually longer. Only the first input.len samples are ours to write.
+        for (input, output[0..input.len]) |x, *y| {
             self.gain += self.alpha * (target - self.gain);
             y.* = x * self.gain;
         }
@@ -285,6 +287,17 @@ test "GainBlock glides to its target" {
     try tst.expect(out[0] < 0.01);
     // Settled after 100 ms, five time constants.
     try tst.expectApproxEqAbs(@as(f32, 1), out[4799], 0.01);
+}
+
+test "GainBlock accepts an output buffer longer than its input" {
+    // The flowgraph passes whatever output space is free, which is often more
+    // than the input. This used to panic in Debug and ReleaseSafe builds.
+    var g = GainBlock.init(1);
+    var in: [16]f32 = @splat(0.5);
+    var out: [64]f32 = @splat(0);
+    const r = try g.process(&in, &out);
+    try tst.expectEqual(@as(usize, 16), r.samples_produced[0]);
+    try tst.expectApproxEqAbs(@as(f32, 0.5), out[15], 1e-6);
 }
 
 // Radio band definitions
@@ -311,7 +324,7 @@ pub const Band =
         pub fn getStepSize(self: Band) f32 {
             return switch (self) {
                 .AM => 10.0, // 10 kHz steps
-                .FM, .FM_Stereo => 0.1, // 0.1 MHz steps
+                .FM, .FM_Stereo => 0.02, // 0.02 MHz steps
             };
         }
 
